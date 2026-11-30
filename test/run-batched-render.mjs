@@ -18,9 +18,8 @@ assert.ok(
   `run this from the ${appId} app directory; cwd is ${appDir}`,
 )
 
-const packageRoot = fileURLToPath(new URL('..', import.meta.url))
-const appleRoot = path.dirname(createRequire(appPackage).resolve('@geastack/apple/package.json'))
-const target = path.join(appleRoot, 'targets/macos')
+// The app is built the way every app is: `gea build --target macos`.
+const cliBin = path.join(path.dirname(createRequire(appPackage).resolve('@geastack/cli/package.json')), 'bin/gea.mjs')
 const appOutput = path.join(appDir, 'dist/macos', appId)
 const output = path.join(appOutput, 'build')
 // This is the shipping target's build directory, also used by build-macos.sh.
@@ -31,10 +30,8 @@ const autoInstance = process.argv.includes('--auto-instance')
 const prefix = path.join(output, autoInstance ? 'auto-instance-render' : 'batched-render')
 const environment = {
   ...process.env,
-  GEA_PER_FILE_UNITS: '1',
   GEA_MACOS_JOBS: process.env.GEA_MACOS_JOBS ?? '2',
   GEA_MACOS_TIMINGS: '1',
-  GEATSC2_WEBGL_PLUGIN: path.join(packageRoot, 'geatsc-plugin-batched-probe.mjs'),
   ...(autoInstance ? { GEA_WEBGL_AUTO_INSTANCE: '1', GEA_WEBGL_AUTO_INSTANCE_TEST: '1' } : {}),
 }
 if (!process.argv.includes('--capture-only')) {
@@ -44,7 +41,7 @@ if (!process.argv.includes('--capture-only')) {
   fs.writeSync(buildFd, `Canonical compiler (paths relative to compiler root): ${compilerBefore}\n`)
   try {
     await new Promise((resolve, reject) => {
-      const child = spawn('bash', [path.join(target, 'build-macos.sh'), appId], {
+      const child = spawn(process.execPath, [cliBin, 'build', '--target', 'macos'], {
         cwd: appDir, env: environment, stdio: ['ignore', 'pipe', 'pipe'],
       })
       let generationVerified = false
