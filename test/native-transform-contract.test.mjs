@@ -429,3 +429,28 @@ for (const [label, source] of [
   const syntaxCheck = spawnSync(process.execPath, ['--input-type=module', '--check'], { input: source, encoding: 'utf8' })
   assert.equal(syntaxCheck.status, 0, `${label} native transform must be valid JavaScript:\n${syntaxCheck.stderr}`)
 }
+
+// A shader material's constructor options are stated, so the uniform table an
+// app writes in the literal is a NativeUniforms from the start (laid out by its
+// own shape it reached `this.uniforms` as a view, and the first
+// `material.uniforms.u.value = x` threw), and the two tables are stored
+// statically after `setValues`.
+{
+  const shaderMaterialPath = path.join(threeSrc, 'materials', 'ShaderMaterial.js')
+  const rawShaderMaterialPath = path.join(threeSrc, 'materials', 'RawShaderMaterial.js')
+  const nativeShaderMaterial = transformSource({ fileName: shaderMaterialPath, text: fs.readFileSync(shaderMaterialPath, 'utf8') })
+  const nativeRawShaderMaterial = transformSource({ fileName: rawShaderMaterialPath, text: fs.readFileSync(rawShaderMaterialPath, 'utf8') })
+  assert.match(nativeShaderMaterial, /uniforms\?: import\('\.\.\/renderers\/shaders\/UniformsLib\.js'\)\.NativeUniforms,/)
+  assert.match(nativeShaderMaterial, /\}\} NativeShaderMaterialParameters/)
+  assert.match(nativeShaderMaterial, /@param \{NativeShaderMaterialParameters\} \[parameters\]/)
+  assert.doesNotMatch(nativeShaderMaterial, /@param \{Object\} \[parameters\]/)
+  assert.match(
+    nativeShaderMaterial,
+    /this\.setValues\( parameters \);\n\n\t\t\tconst nativeUniforms = parameters\.uniforms;\n\t\t\tif \( nativeUniforms !== undefined \) this\.uniforms = nativeUniforms;\n\t\t\tconst nativeDefines = parameters\.defines;\n\t\t\tif \( nativeDefines !== undefined \) this\.defines = nativeDefines;/,
+  )
+  assert.match(nativeRawShaderMaterial, /@param \{import\('\.\/ShaderMaterial\.js'\)\.NativeShaderMaterialParameters\} \[parameters\]/)
+  for (const [label, source] of [['ShaderMaterial', nativeShaderMaterial], ['RawShaderMaterial', nativeRawShaderMaterial]]) {
+    const syntaxCheck = spawnSync(process.execPath, ['--input-type=module', '--check'], { input: source, encoding: 'utf8' })
+    assert.equal(syntaxCheck.status, 0, `${label} native transform must be valid JavaScript:\n${syntaxCheck.stderr}`)
+  }
+}
