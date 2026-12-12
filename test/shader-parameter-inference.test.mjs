@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { resolve, dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import plugin from '../geatsc-plugin.mjs'
-import { nativeTestOutDir } from './out-dir.mjs'
+import { executableSuffix, nativeTestOutDir } from './out-dir.mjs'
 
 import { compile } from '@geastack/compiler/dist/compiler.js'
 import { createRequire } from 'node:module'
@@ -106,7 +106,7 @@ const dynamicSites = code
   .split('\n')
   .filter((line) => /\bValue\s*::\s*box\w*\s*(?:<|\()|\bunbox\w*\s*(?:<|\()|\bgea\s*::\s*Value\b|\bgea_cpp_value\b/.test(line))
 const runtimeInclude = dirname(fileURLToPath(import.meta.resolve('@geastack/compiler/src/targets/cpp/runtime/gea_runtime_builtins.cpp')))
-const binary = join(nativeTestOutDir(), 'shader-parameter-inference')
+const binary = join(nativeTestOutDir(), `shader-parameter-inference${executableSuffix}`)
 execFileSync(
   'clang++',
   [
@@ -125,8 +125,9 @@ execFileSync(
     env: { ...process.env, TMPDIR: nativeTestOutDir() }
   }
 )
+// Windows opens a C++ program's stdout in text mode: `\n` arrives as `\r\n`.
 assert.equal(
-  execFileSync(binary, { encoding: 'utf8' }),
+  execFileSync(binary, { encoding: 'utf8' }).replaceAll('\r\n', '\n'),
   execFileSync(process.execPath, ['--input-type=module'], {
     input: source,
     encoding: 'utf8'

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path, { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
-import { nativeTestOutDir } from './out-dir.mjs'
+import { executableSuffix, nativeTestOutDir } from './out-dir.mjs'
 
 // Exercise the shipping host bodies against real ANGLE/Metal pixels. The
 // separate facade contract verifies TypeScript-to-host argument transport.
@@ -22,7 +22,7 @@ if (!fs.existsSync(egl) || !fs.existsSync(gles)) {
   console.log(`SKIP native instancing render: no ANGLE libraries at ${egl} / ${gles}; set GEA_ANGLE_EGL and GEA_ANGLE_GLES`)
   process.exit(0)
 }
-const binary = join(nativeTestOutDir(), 'native-instancing-render-test')
+const binary = join(nativeTestOutDir(), `native-instancing-render-test${executableSuffix}`)
 const source = `
 #include <algorithm>
 #include <array>

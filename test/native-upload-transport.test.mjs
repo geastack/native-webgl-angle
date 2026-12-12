@@ -2,11 +2,11 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { dirname, resolve, join } from 'node:path'
 import { nativeUploadFunctions } from '../geatsc-plugin-uploads.mjs'
-import { nativeTestOutDir } from './out-dir.mjs'
+import { executableSuffix, nativeTestOutDir } from './out-dir.mjs'
 import { fileURLToPath } from 'node:url'
 const runtimeInclude = dirname(fileURLToPath(import.meta.resolve('@geastack/compiler/src/targets/cpp/runtime/gea_runtime_builtins.cpp')))
 
-const binary = join(nativeTestOutDir(), 'native-upload-transport-test')
+const binary = join(nativeTestOutDir(), `native-upload-transport-test${executableSuffix}`)
 const source = `#include "gea_runtime.h"
 #include <cassert>
 #include <array>

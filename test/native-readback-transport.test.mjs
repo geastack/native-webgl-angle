@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {nativeReadbackFunctions} from '../geatsc-plugin-readback.mjs';
-import {nativeTestOutDir} from './out-dir.mjs';
+import {executableSuffix,nativeTestOutDir} from './out-dir.mjs';
 const runtime=fileURLToPath(new URL('../../compiler/src/targets/cpp/runtime/',import.meta.url));
 const native=fileURLToPath(new URL('../native/',import.meta.url));
-const binary=nativeTestOutDir()+'/native-readback-test';
+const binary=nativeTestOutDir()+'/native-readback-test'+executableSuffix;
 const source=`
 #include "gea_runtime.h"
 #include "webgl_readback.h"

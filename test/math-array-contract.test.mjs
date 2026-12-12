@@ -4,7 +4,7 @@ import path, { join, dirname } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import plugin from '../geatsc-plugin.mjs'
-import { nativeTestOutDir } from './out-dir.mjs'
+import { executableSuffix, nativeTestOutDir } from './out-dir.mjs'
 import { compile } from '@geastack/compiler/dist/compiler.js'
 const runtimeInclude = dirname(fileURLToPath(import.meta.resolve('@geastack/compiler/src/targets/cpp/runtime/gea_runtime_builtins.cpp')))
 
@@ -64,14 +64,15 @@ console.log(vector.toArray()[3]);
   assert.ok(result.certificate && result.source, JSON.stringify({ diagnostics: result.diagnostics.diagnostics, refusals: result.refusals.filter(item => item.stage !== 'census') }))
   const code = result.source.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'/g, ' ')
   assert.doesNotMatch(code, /\bgea_cpp_value\b|\bgea\s*::\s*Value\b/)
-  const binary = join(nativeTestOutDir(), 'math-array-contract-test')
+  const binary = join(nativeTestOutDir(), `math-array-contract-test${executableSuffix}`)
   execFileSync(process.env.CXX ?? 'clang++', ['-std=c++20', '-O1', '-fsanitize=address,undefined',
     `-I${runtimeInclude}`, '-x', 'c++', '-', '-o', binary], {
     input: `${result.source}\nint main() { __gea_top_level(); }\n`,
     env: { ...process.env, TMPDIR: nativeTestOutDir() }, stdio: ['pipe', 'inherit', 'inherit'],
   })
+  // Windows opens a C++ program's stdout in text mode: `\n` arrives as `\r\n`.
   assert.equal(execFileSync(binary, {
     encoding: 'utf8', env: { ...process.env, UBSAN_OPTIONS: 'halt_on_error=1' },
-  }), 'true\ntrue\n3\n4\n3\n4\n')
+  }).replaceAll('\r\n', '\n'), 'true\ntrue\n3\n4\n3\n4\n')
   console.log('Native math array methods pass without boxing under ASan/UBSan')
 }
