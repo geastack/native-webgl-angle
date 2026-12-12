@@ -8,7 +8,7 @@ import plugin from '../geatsc-plugin.mjs'
 
 import { compile } from '@geastack/compiler/dist/compiler.js'
 import { walkRepresentation } from '@geastack/compiler/dist/representation/model.js'
-import { nativeTestOutDir } from './out-dir.mjs'
+import { executableSuffix, nativeTestOutDir } from './out-dir.mjs'
 const runtimeInclude = dirname(fileURLToPath(import.meta.resolve('@geastack/compiler/src/targets/cpp/runtime/gea_runtime_builtins.cpp')))
 const sourceFile = fileURLToPath(import.meta.resolve('three/src/core/EventDispatcher.js'))
 const source = plugin.configure().hostShims.transformSource({
@@ -16,7 +16,7 @@ const source = plugin.configure().hostShims.transformSource({
   text: readFileSync(sourceFile, 'utf8'),
 })
 const entry = join(nativeTestOutDir(), 'native-event-dispatcher.js')
-const binary = join(nativeTestOutDir(), 'native-event-dispatcher')
+const binary = join(nativeTestOutDir(), `native-event-dispatcher${executableSuffix}`)
 const environment = {
   ...process.env,
   TMPDIR: nativeTestOutDir(),

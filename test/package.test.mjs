@@ -11,7 +11,8 @@ assert.ok(archive, "Pass the packed npm archive path");
 // or fallback to the checkout can conceal a missing published dependency.
 const files = JSON.parse(
   execFileSync(
-    "python3",
+    // Windows Python installs provide `python`, not `python3`.
+    process.platform === "win32" ? "python" : "python3",
     [
       "-c",
       `
@@ -58,7 +59,11 @@ for (const required of [
   assert.ok(files[required], `Missing native dependency: ${required}`);
 }
 
-const prefix = "file:///npm-package/";
+// fileURLToPath needs a drive letter before it accepts a file URL on Windows.
+const prefix =
+  process.platform === "win32"
+    ? "file:///C:/npm-package/"
+    : "file:///npm-package/";
 const context = createContext({ URL, console, process: { env: {} } });
 const modules = new Map();
 const textAt = (url) => {

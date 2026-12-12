@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'
 import path, { dirname } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { nativeModuleResolution, compilerFingerprint } from './native-module-resolution.mjs'
-import { nativeTestOutDir } from './out-dir.mjs'
+import { executableSuffix, nativeTestOutDir } from './out-dir.mjs'
 import { refusalSites } from './refusal-report.mjs'
 import { noGlHostStubs } from './no-gl-host-stubs.mjs'
 const runtimeInclude = dirname(fileURLToPath(import.meta.resolve('@geastack/compiler/src/targets/cpp/runtime/gea_runtime_builtins.cpp')))
@@ -130,8 +130,9 @@ assert.ok(result.certificate && result.source, JSON.stringify({
   census: result.refusals.filter(item => item.stage === 'census').slice(0, 12),
   preflight: result.preflight.obligations.filter(item => !item.optional && item.status !== 'satisfied').slice(0, 12),
 }))
-const binary = path.join(nativeTestOutDir(), callbacks ? 'batched-mesh-callback-test' : 'batched-mesh-contract-test')
-const cpp = `${binary}.cpp`
+const stem = path.join(nativeTestOutDir(), callbacks ? 'batched-mesh-callback-test' : 'batched-mesh-contract-test')
+const binary = `${stem}${executableSuffix}`
+const cpp = `${stem}.cpp`
 fs.writeFileSync(cpp, `${result.source}\n${noGlHostStubs(result.source)}\nint main() {
   try { __gea_top_level(); }
   catch (const gea::Value& error) {
@@ -155,9 +156,10 @@ execFileSync(process.env.CXX ?? 'clang++', ['-std=c++20', '-O1', '-fsanitize=add
   `-I${runtimeInclude}`, cpp, '-o', binary], {
   env: { ...process.env, TMPDIR: nativeTestOutDir() }, stdio: 'inherit',
 })
+// Windows opens a C++ program's stdout in text mode: `\n` arrives as `\r\n`.
 assert.equal(execFileSync(binary, {
   encoding: 'utf8', env: { ...process.env, UBSAN_OPTIONS: 'halt_on_error=1' },
-}), 'false\ntrue\n0.25\n1\n' + (callbacks ? '1\n2\n2\n0\n2\n1\n0\n1\n72\n' : ''))
+}).replaceAll('\r\n', '\n'), 'false\ntrue\n0.25\n1\n' + (callbacks ? '1\n2\n2\n0\n2\n1\n0\n1\n72\n' : ''))
 console.log(callbacks
   ? 'Generic native BatchedMesh render/shadow callbacks through Object3D pass ASan/UBSan'
   : 'Generic native BatchedMesh visibility, resize and independent clone pass ASan/UBSan')

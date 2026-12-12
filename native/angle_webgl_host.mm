@@ -86,10 +86,10 @@ using GLintptr = std::ptrdiff_t;
 using GLuint = unsigned int;
 using GLfloat = float;
 
-// Keyboard state for the native host. macOS delivers key events to the first
-// responder; the host view records the pressed state of each hardware key code
-// (0-127 macOS virtual key codes) into this table, and the game reads it through
-// the `gea_three_key_pressed` intrinsic. This is what makes the native build
+// Keyboard state for the native host. A window-level monitor (macOS:
+// geaInstallKeyMonitor) records the pressed state of each hardware key code
+// (0-127 macOS virtual key codes) into this table, whichever view holds the
+// keyboard, and the game reads it through the `gea_three_key_pressed` intrinsic. This is what makes the native build
 // PLAYABLE — the TS game's `window`-based listeners are inert off the web.
 static bool gGeaKeyState[256] = {false};
 
@@ -171,6 +171,7 @@ extern "C" double gea_three_pointer_state(double channel) {
 // Forward declaration for geaInstallPointerMonitor (defined after the state
 // struct; it needs gWebGL.hostView).
 static void geaInstallPointerMonitor(void);
+static void geaInstallKeyMonitor(void);
 
 extern "C" bool gea_three_key_pressed(double code) {
   const int c = static_cast<int>(code);
@@ -234,13 +235,22 @@ extern "C" void gea_three_set_pointer_state(double x, double y, double width, do
   return self;
 }
 
-// Accept key events (become first responder) so keyDown:/keyUp: fire.
-- (BOOL)acceptsFirstResponder { return YES; }
+// The view is a picture, not a control: it never holds the keyboard and takes
+// no clicks. The keyboard stays with the view of the app it sits in, so that
+// app's key listeners run, and a click falls through to whatever the app has
+// at that point, so its pointer listeners run (the framework's 2D canvas view
+// leaves both with the app the same way). The key and pointer state a program
+// can ask for is noted by window-level monitors (geaInstallPointerMonitor,
+// geaInstallKeyMonitor), which see the events whoever they go to.
+- (BOOL)acceptsFirstResponder { return NO; }
+- (NSView *)hitTest:(NSPoint)point {
+  (void)point;
+  return nil;
+}
 
 - (void)viewDidMoveToWindow {
   [super viewDidMoveToWindow];
   if (self.window) {
-    [self.window makeFirstResponder:self];
     // Mouse-move events (no button held) are only delivered when the window
     // accepts them; the NSTrackingArea below scopes them to this view.
     self.window.acceptsMouseMovedEvents = YES;
@@ -269,25 +279,6 @@ extern "C" void gea_three_set_pointer_state(double x, double y, double width, do
 // view hit-tests it. The tracking area above (plus acceptsMouseMovedEvents)
 // is still required — it is what makes AppKit GENERATE mouse-moved events for
 // the window at all; NSView's default mouseMoved: then simply does nothing.
-
-- (void)keyDown:(NSEvent *)event {
-  unsigned short code = event.keyCode;
-  if (code < 256) gGeaKeyState[code] = true;
-  // Swallow the event (no super) so AppKit doesn't emit the system "funk" beep
-  // for keys with no menu/command binding.
-}
-
-- (void)keyUp:(NSEvent *)event {
-  unsigned short code = event.keyCode;
-  if (code < 256) gGeaKeyState[code] = false;
-}
-
-- (void)flagsChanged:(NSEvent *)event {
-  // Track modifier keys as their own key codes too (Shift/Ctrl/etc.), pressed
-  // while the corresponding mask bit is set.
-  unsigned short code = event.keyCode;
-  if (code < 256) gGeaKeyState[code] = (event.modifierFlags & NSEventModifierFlagDeviceIndependentFlagsMask) != 0;
-}
 
 - (CALayer *)makeBackingLayer {
   CAMetalLayer *layer = [CAMetalLayer layer];
@@ -743,6 +734,47 @@ extern "C" void gea_three_angle_smoke_log(std::string message) {
 // same top-left-origin flip the per-view path used. Returning the event
 // unmodified keeps normal dispatch (clicks, first responder) intact.
 #if GEA_WEBGL_APPKIT
+// A plain move of the mouse (no button held) over the app's own view goes to
+// the element under it as a pointermove with no buttons, as it does over the
+// framework's 2D canvas: presses and drags reach the app through the
+// framework's own recognizer, which says nothing of a mouse that only moves.
+// The framework's element tree is not this file's to include (its headers and
+// the program's runtime header name the same types), so the glue that knows
+// it (appkit_webgl_surface.mm) hands its function in here. x, y: points in
+// the host view, top-left origin.
+static void (*gGeaHoverMove)(void *hostView, double x, double y) = nullptr;
+extern "C" void gea_three_webgl_set_hover_handler(void (*handler)(void *hostView, double x, double y)) {
+  gGeaHoverMove = handler;
+}
+static void geaHoverMove(NSView *host, NSPoint inHost) {
+  if (gGeaHoverMove) gGeaHoverMove((__bridge void *)host, inHost.x, host.bounds.size.height - inHost.y);
+}
+
+// Window-level key capture, the keyboard's twin of the pointer monitor below:
+// the keys held are noted for programs that ask (gea_three_key_pressed)
+// whichever view holds the keyboard. A key nobody would take (the window
+// itself is first responder: a program that only asks, with no key listeners)
+// stops here, so AppKit does not sound its beep for it; any other goes on to
+// the app unchanged.
+static id gGeaKeyMonitor = nil;
+static void geaInstallKeyMonitor(void) {
+  if (gGeaKeyMonitor) return;
+  const NSEventMask mask = NSEventMaskKeyDown | NSEventMaskKeyUp | NSEventMaskFlagsChanged;
+  gGeaKeyMonitor = [NSEvent addLocalMonitorForEventsMatchingMask:mask
+                                                         handler:^NSEvent *(NSEvent *event) {
+    NSView *host = gWebGL.hostView;
+    if (!host || !host.window || event.window != host.window) return event;
+    const unsigned short code = event.keyCode;
+    if (event.type == NSEventTypeFlagsChanged) {
+      if (code < 256) gGeaKeyState[code] = (event.modifierFlags & NSEventModifierFlagDeviceIndependentFlagsMask) != 0;
+      return event;
+    }
+    if (code < 256) gGeaKeyState[code] = event.type == NSEventTypeKeyDown;
+    if (event.modifierFlags & NSEventModifierFlagCommand) return event;
+    return host.window.firstResponder == host.window ? nil : event;
+  }];
+}
+
 static id gGeaPointerMonitor = nil;
 static void geaInstallPointerMonitor(void) {
   if (gGeaPointerMonitor) return;
@@ -760,6 +792,7 @@ static void geaInstallPointerMonitor(void) {
       gGeaPointerW = host.bounds.size.width;
       gGeaPointerH = host.bounds.size.height;
       gGeaPointerSeq += 1.0;
+      if (event.type == NSEventTypeMouseMoved && NSPointInRect(p, host.bounds)) geaHoverMove(host, p);
     }
     return event;
   }];
@@ -1401,6 +1434,7 @@ static bool attachAppKitView(
   [containerView addSubview:nativeView];
   gWebGL.hostView = nativeView;
   geaInstallPointerMonitor();
+  geaInstallKeyMonitor();
   gWebGL.devicePixelRatio = devicePixelRatio > 0.0 ? devicePixelRatio : 1.0;
   const double fallbackAspect = width > 0.0 && height > 0.0 ? width / height : 1.0;
 

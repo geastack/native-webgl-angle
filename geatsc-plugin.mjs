@@ -4765,6 +4765,63 @@ ${shaderNames.map((name) => ` *   ${name}: NativeShaderDescription,`).join("\n")
       fileName,
       "ShaderMaterial copy uniformsGroups from the shader source",
     );
+    // The constructor's options. three declares them `Object`, so the literal
+    // an app writes (`new ShaderMaterial( { uniforms: { u: { value: 1 } } } )`)
+    // was laid out by its own shape: a closed record per uniform table and per
+    // slot. `Material.setValues` then stored that record into `this.uniforms`
+    // (a `NativeUniforms` dictionary) as a view, and a view is read through but
+    // not written through: the first `material.uniforms.u.value = 2` threw
+    // "Cannot assign to native view property". Stating the options gives the
+    // literal three's own carriers from the start: the table IS a
+    // `NativeUniforms`, the defines table IS the material's defines table.
+    transformed = replaceOne(
+      transformed,
+      "import { Material } from './Material.js';",
+      `import { Material } from './Material.js';
+
+/**
+ * The options of a shader material: every field \`Material\` and
+ * \`ShaderMaterial\` let \`setValues\` store, with the field's own type.
+ * @typedef {{
+ *   name?: string, blending?: number, side?: number, vertexColors?: boolean, opacity?: number,
+ *   transparent?: boolean, alphaHash?: boolean, alphaTest?: number, blendSrc?: number, blendDst?: number,
+ *   blendEquation?: number, blendSrcAlpha?: number|null, blendDstAlpha?: number|null,
+ *   blendEquationAlpha?: number|null, blendColor?: Color, blendAlpha?: number, depthFunc?: number,
+ *   depthTest?: boolean, depthWrite?: boolean, stencilWriteMask?: number, stencilFunc?: number,
+ *   stencilRef?: number, stencilFuncMask?: number, stencilFail?: number, stencilZFail?: number,
+ *   stencilZPass?: number, stencilWrite?: boolean,
+ *   clippingPlanes?: Array<import('../math/Plane.js').Plane>|null, clipIntersection?: boolean,
+ *   clipShadows?: boolean, shadowSide?: number|null, colorWrite?: boolean, precision?: string|null,
+ *   polygonOffset?: boolean, polygonOffsetFactor?: number, polygonOffsetUnits?: number,
+ *   dithering?: boolean, alphaToCoverage?: boolean, premultipliedAlpha?: boolean,
+ *   forceSinglePass?: boolean, allowOverride?: boolean, visible?: boolean, toneMapped?: boolean,
+ *   defines?: Record<string, string|number|boolean>,
+ *   uniforms?: import('../renderers/shaders/UniformsLib.js').NativeUniforms,
+ *   vertexShader?: string, fragmentShader?: string, linewidth?: number, wireframe?: boolean,
+ *   wireframeLinewidth?: number, fog?: boolean, lights?: boolean, clipping?: boolean,
+ *   index0AttributeName?: string, uniformsNeedUpdate?: boolean, glslVersion?: string|null
+ * }} NativeShaderMaterialParameters
+ */`,
+      fileName,
+      "ShaderMaterial native options carrier",
+    );
+    transformed = replaceOne(
+      transformed,
+      "\t * @param {Object} [parameters] - An object with one or more properties",
+      "\t * @param {NativeShaderMaterialParameters} [parameters] - An object with one or more properties",
+      fileName,
+      "ShaderMaterial typed constructor options",
+    );
+    // `setValues` copies the options key by key, a dynamic store. The two
+    // tables are stored once more as what they are, so the fields hold the
+    // app's own tables whatever the dynamic store made of them.
+    transformed = replaceOne(
+      transformed,
+      "\t\tif ( parameters !== undefined ) {\n\n\t\t\tthis.setValues( parameters );\n\n\t\t}",
+      "\t\tif ( parameters !== undefined ) {\n\n\t\t\tthis.setValues( parameters );\n\n\t\t\tconst nativeUniforms = parameters.uniforms;\n\t\t\tif ( nativeUniforms !== undefined ) this.uniforms = nativeUniforms;\n\t\t\tconst nativeDefines = parameters.defines;\n\t\t\tif ( nativeDefines !== undefined ) this.defines = nativeDefines;\n\n\t\t}",
+      fileName,
+      "ShaderMaterial typed uniform and defines tables",
+    );
     for (const field of [
       "fragmentShader",
       "vertexShader",
@@ -4785,6 +4842,17 @@ ${shaderNames.map((name) => ` *   ${name}: NativeShaderDescription,`).join("\n")
         `ShaderMaterial copy ${field} from the shader source`,
       );
     }
+  }
+  if (normalized.endsWith("/three/src/materials/RawShaderMaterial.js")) {
+    // The same options as ShaderMaterial's (see there): the literal is laid
+    // out once, with three's own uniform table.
+    transformed = replaceOne(
+      transformed,
+      "\t * @param {Object} [parameters] - An object with one or more properties",
+      "\t * @param {import('./ShaderMaterial.js').NativeShaderMaterialParameters} [parameters] - An object with one or more properties",
+      fileName,
+      "RawShaderMaterial typed constructor options",
+    );
   }
   if (normalized.endsWith("/three/src/materials/Material.js")) {
     transformed = replaceOne(

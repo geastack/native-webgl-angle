@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { resolve, join } from 'node:path'
-import { nativeTestOutDir } from './out-dir.mjs'
+import { executableSuffix, nativeTestOutDir } from './out-dir.mjs'
 
 
 const packageDir = resolve(import.meta.dirname, '..')
@@ -11,7 +11,7 @@ const start = host.indexOf('struct NativeBufferState')
 const end = host.indexOf('// Streaming experiment ends here.', start)
 assert.ok(start >= 0 && end > start)
 const implementation = host.slice(start, end)
-const binary = join(nativeTestOutDir(), 'buffer-streaming-contract-test')
+const binary = join(nativeTestOutDir(), `buffer-streaming-contract-test${executableSuffix}`)
 for (const profiling of ['', 'GEA_PROFILE_ALLOCATIONS', 'GEA_PROFILE_NATIVE_FRAMES']) {
 execFileSync(process.env.CXX ?? 'clang++', ['-std=c++20', '-O1', '-fsanitize=address,undefined', '-x', 'c++', '-', '-o', binary], {
   input: `${profiling ? `#define ${profiling} 1` : ''}
