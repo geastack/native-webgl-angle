@@ -67,7 +67,7 @@
     "@geastack/compiler": "^1.0.29"
   },
   "devDependencies": {
-    "@geastack/compiler": "^1.0.94",
+    "@geastack/compiler": "^1.0.95",
     "@geastack/core": "^0.1.40",
     "@geastack/engine": "^0.1.16",
     "@types/three": "^0.185.0",
