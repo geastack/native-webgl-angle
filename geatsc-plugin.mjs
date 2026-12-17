@@ -210,6 +210,8 @@ inline double gea_three_resource_read_native(std::string name, const gea::Ref<ge
     "bool",
     'extern "C" bool gea_three_key_pressed(double code);',
   ],
+  // No platform defines this one, and this package will not: an app that
+  // calls nativeGamepadState() defines it (see the README).
   [
     "threeGamepadState",
     "gea_three_gamepad_state",
