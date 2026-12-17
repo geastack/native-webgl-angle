@@ -64,10 +64,10 @@
   },
   "peerDependencies": {
     "three": "^0.185.0",
-    "@geastack/compiler": "^1.0.98"
+    "@geastack/compiler": "^1.0.101"
   },
   "devDependencies": {
-    "@geastack/compiler": "^1.0.98",
+    "@geastack/compiler": "^1.0.101",
     "@geastack/core": "^0.1.96",
     "@geastack/engine": "^0.1.64",
     "@types/three": "^0.185.0",
