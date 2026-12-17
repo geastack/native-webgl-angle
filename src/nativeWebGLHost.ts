@@ -74,6 +74,14 @@ export function nativeKeyPressed(code: number): boolean {
   return threeKeyPressed(code)
 }
 
+/**
+ * No platform implements this: a program that calls it defines
+ * `gea_three_gamepad_state(double)` itself. Kept for apps that already do.
+ * On tvOS read the remote and game controllers through `@geastack/apple`'s
+ * `gea_tv_remote.h`, and call other native code through an app compiler
+ * plugin (`gea.compilerPlugins`).
+ * @deprecated Use an app compiler plugin.
+ */
 export function nativeGamepadState(channel: number): number {
   return threeGamepadState(channel)
 }

@@ -9,7 +9,8 @@
 // before the program's top level runs -- the program creates its WebGL context
 // while it initializes -- and brackets the initialization and every frame with
 // begin/end, which is when the host's EGL context is current. Input belongs to
-// the app's own glue (on tvOS a game controller, through the gamepad channels).
+// the app: on tvOS @geastack/apple's gea_tv_remote.h reads the remote and game
+// controllers.
 #include "gea_uikit_host.h"
 
 #import <QuartzCore/CAMetalLayer.h>
