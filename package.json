@@ -60,7 +60,7 @@
     "test:package": "node --experimental-vm-modules test/package.test.mjs"
   },
   "dependencies": {
-    "@geastack/apple": "^0.2.47"
+    "@geastack/apple": "^0.2.48"
   },
   "peerDependencies": {
     "three": "^0.185.0",
