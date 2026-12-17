@@ -6,7 +6,7 @@ the Three.js macOS path.
 ## Installation
 
 Install `@geastack/native-webgl-angle` and its Three.js peer. Its peer
-dependencies are `@geastack/compiler` `^1.0.29` and `three` `^0.185.0`; it
+dependencies are `@geastack/compiler` `^1.0.98` and `three` `^0.185.0`; it
 depends on `@geastack/apple` from npm and does not require a sibling Apple
 checkout.
 
@@ -127,28 +127,34 @@ simulator); every later build and every other app reuses it. It needs Xcode,
 but not its optional Metal toolchain: ANGLE's internal shaders compile from
 source when the app starts. The archive targets tvOS and iOS 17.
 
-Input is the app's own, read through native code the app calls with a
-compiler plugin of its own (`gea.compilerPlugins`). On Apple targets see "App
-native code" in `@geastack/apple`'s `targets/ios/README.md` (in releases after
-0.2.48; until then
-[on GitHub](https://github.com/geastack/apple/blob/main/packages/geastack-apple/targets/ios/README.md#app-native-code)).
-Other targets load the same plugins: see `compilerPlugins` in the
+Input is the app's own. The app reads it in native code that it calls
+through a compiler plugin of its own, for example one listed in
+`gea.compilerPlugins`. On iOS and tvOS see "App native code" in
+`@geastack/apple`'s `targets/ios/README.md`
+([on GitHub](https://github.com/geastack/apple/blob/main/packages/geastack-apple/targets/ios/README.md#app-native-code)).
+Other targets load `gea.compilerPlugins` too: see `compilerPlugins` in the
 [CLI specification](https://github.com/geastack/cli/blob/main/docs/SPEC.md).
 
 On tvOS, `@geastack/apple`'s `gea_tv_remote.h` reads the Siri Remote, and a
 game controller as if it were one: its D-pad, A (Select), X (Play/Pause) and
-Menu (Back). The axes come from one device only, the first GameController
-lists: a controller's left stick or the remote's touch surface. A controller's
-other buttons, triggers and right stick are not reported; an app that needs
-them reads the controller with GameController in its own native code. The app
-reaches `gea_tv_remote.h` through its plugin, like the rest of its native
-code.
+Menu (Back). Back is reported only while the app takes it
+(`gea_tv_remote_take_back`). The axes come from one device only, the first
+one GameController lists that has axes: a controller's left stick or the
+remote's touch surface. The simulator reports no axes, because its remote is
+not a GameController device. A controller's other buttons, triggers and right
+stick are not reported; an app that needs them reads the controller with
+GameController in its own native code. The app's plugin declares the
+functions of `gea_tv_remote.h`, like the rest of its native code.
 
-`nativeGamepadState` (`gea_three_gamepad_state`) and `threeGamepadState` have
-no implementation on any platform, and this package will not add one. A
-program that calls them must define `gea_three_gamepad_state` itself, which
-some apps did before app plugins were documented. New code should use an app
-plugin instead.
+`gea_three_gamepad_state`, behind `nativeGamepadState` and
+`threeGamepadState`, has no implementation on any platform, and this package
+will not add one. A program that calls either must define it, with C linkage:
+
+```cpp
+extern "C" double gea_three_gamepad_state(double channel) { /* ... */ }
+```
+
+New code should use an app plugin instead.
 
 ANGLE is BSD-licensed: the build copies its notices into the app bundle as
 `ANGLE-NOTICES.txt`; show them in the app's credits or about screen.
