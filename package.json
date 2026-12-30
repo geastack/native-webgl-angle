@@ -52,6 +52,7 @@
     "registry": "https://registry.npmjs.org/"
   },
   "scripts": {
+    "ci:test": "npm run check && npm test",
     "test:event-dispatch": "node test/native-event-dispatch-contract.test.mjs",
     "test:host-effects": "node test/native-host-effects-contract.test.mjs",
     "test:allocation-contracts": "node test/render-sort-contract.test.mjs && node test/upload-array-contract.test.mjs && node test/draw-dispatch-contract.test.mjs && node test/native-upload-transport.test.mjs && node test/fixed-uniform-contract.test.mjs && node test/uniform-binding-contract.test.mjs && node test/buffer-streaming-contract.test.mjs",
